@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BCT — Admin Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+<style>
+  :root {
+    --red:        #cc0000;
+    --red-bright: #ff1a1a;
+    --red-glow:   rgba(204,0,0,0.35);
+    --red-faint:  rgba(204,0,0,0.12);
+    --glass-bg:   rgba(14,14,14,0.72);
+    --glass-border: rgba(204,0,0,0.28);
+    --white:      #ffffff;
+    --grey-soft:  rgba(255,255,255,0.55);
+    --grey-dim:   rgba(255,255,255,0.08);
+    --card-blur:  12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    min-height: 100%;
+    background: #000;
+    color: var(--white);
+    font-family: 'Rajdhani', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated Background ─────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(180,0,0,0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 40% at 100% 100%, rgba(150,0,0,0.14) 0%, transparent 60%),
+      #000;
+    pointer-events: none;
+  }
+
+  /* Animated scan-line overlay */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(255,255,255,0.012) 3px,
+      rgba(255,255,255,0.012) 4px
+    );
+    pointer-events: none;
+    animation: scanScroll 8s linear infinite;
+  }
+  @keyframes scanScroll { from { transform: translateY(0); } to { transform: translateY(80px); } }
+
+  /* ── Floating particles canvas ───────────────────────── */
+  #particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  /* ── Page Wrapper ────────────────────────────────────── */
+  #app {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 24px 16px 40px;
+  }
+
+  /* ── Top Bar ─────────────────────────────────────────── */
+  .topbar {
+    width: 100%; max-width: 1100px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 0 28px;
+    border-bottom: 1px solid rgba(204,0,0,0.2);
+    margin-bottom: 36px;
+    flex-wrap: wrap; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-logo {
+    width: 46px; height: 46px;
+    background: linear-gradient(135deg, rgba(204,0,0,0.8), rgba(100,0,0,0.6));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(204,0,0,0.5);
+    box-shadow: 0 0 16px rgba(204,0,0,0.3);
+    flex-shrink: 0;
+  }
+  .brand-text h1 {
+    font-size: 1.35rem; font-weight: 700; letter-spacing: 0.12em;
+    color: var(--white); line-height: 1;
+  }
+  .brand-text p {
+    font-size: 0.72rem; font-weight: 500; letter-spacing: 0.18em;
+    color: var(--red-bright); opacity: 0.85; margin-top: 3px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .topbar-status {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+    color: var(--grey-soft); letter-spacing: 0.08em;
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red-bright);
+    box-shadow: 0 0 8px var(--red-bright);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+  /* ── Glass Card ──────────────────────────────────────── */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--card-blur));
+    -webkit-backdrop-filter: blur(var(--card-blur));
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.04) inset,
+      0 4px 40px rgba(204,0,0,0.18),
+      0 1px 0 rgba(255,255,255,0.07) inset;
+    position: relative; overflow: hidden;
+  }
+  /* Top edge gloss line */
+  .glass-card::before {
+    content: '';
+    position: absolute; top: 0; left: 10%; right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+  }
+
+  /* ── Screen: Identity Verification ──────────────────── */
+  #screen-auth {
+    width: 100%; max-width: 460px;
+    margin: auto;
+    padding: 44px 40px 40px;
+    animation: fadeUp 0.5s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  .auth-badge {
+    display: flex; align-items: center; justify-content: center;
+    width: 72px; height: 72px; border-radius: 18px; margin: 0 auto 24px;
+    background: linear-gradient(145deg, rgba(180,0,0,0.7), rgba(80,0,0,0.5));
+    border: 1px solid rgba(204,0,0,0.5);
+    box-shadow: 0 0 28px rgba(204,0,0,0.35), 0 0 60px rgba(204,0,0,0.1);
+  }
+
+  .auth-title {
+    text-align: center;
+    font-size: 1.6rem; font-weight: 700; letter-spacing: 0.15em;
+    color: var(--white); margin-bottom: 6px;
+  }
+  .auth-sub {
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.1em; color: var(--grey-soft);
+    margin-bottom: 32px;
+  }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--glass-border), transparent);
+    margin: 28px 0;
+  }
+
+  /* Google Sign-In Button */
+  .btn-google {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    width: 100%; padding: 14px 20px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px; cursor: pointer;
+    color: var(--white); font-family: 'Rajdhani', sans-serif;
+    font-size: 1.05rem; font-weight: 600; letter-spacing: 0.08em;
+    transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.15s;
+    text-decoration: none;
+  }
+  .btn-google:hover {
+    background: rgba(255,255,255,0.11);
+    border-color: rgba(255,255,255,0.35);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    transform: translateY(-1px);
+  }
+  .btn-google:active { transform: translateY(0); }
+
+  /* Red action button */
+  .btn-red {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 14px 20px;
+    background: linear-gradient(135deg, rgba(180,0,0,0.9), rgba(120,0,0,0.8));
+    border: 1px solid rgba(204,0,0,0.6);
+    border-radius: 10px; cursor: pointer;
+    color: var(--white); font-family: 'Rajdhani', sans-serif;
+    font-size: 1.05rem; font-weight: 700; letter-spacing: 0.1em;
+    transition: all 0.25s; box-shadow: 0 4px 20px rgba(204,0,0,0.3);
+  }
+  .btn-red:hover {
+    background: linear-gradient(135deg, rgba(204,0,0,1), rgba(150,0,0,0.9));
+    box-shadow: 0 6px 30px rgba(204,0,0,0.5);
+    transform: translateY(-1px);
+  }
+  .btn-red:active { transform: translateY(0); }
+  .btn-red:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  /* Input fields */
+  .field-wrap { position: relative; margin-bottom: 16px; }
+  .field-wrap label {
+    display: block; margin-bottom: 7px;
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em;
+    color: var(--red-bright); font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+  }
+  .field-wrap input {
+    width: 100%; padding: 12px 42px 12px 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(204,0,0,0.22);
+    border-radius: 8px; color: var(--white);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field-wrap input:focus {
+    border-color: rgba(204,0,0,0.6);
+    box-shadow: 0 0 0 3px rgba(204,0,0,0.12);
+  }
+  .field-icon {
+    position: absolute; right: 13px; bottom: 13px;
+    color: rgba(204,0,0,0.5); pointer-events: none;
+  }
+
+  /* Status / error messages */
+  .msg {
+    padding: 10px 14px; border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+    letter-spacing: 0.05em; margin-top: 14px; display: none;
+  }
+  .msg.error { background: rgba(180,0,0,0.2); border: 1px solid rgba(204,0,0,0.4); color: #ff6666; }
+  .msg.info  { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: var(--grey-soft); }
+  .msg.show  { display: block; animation: fadeUp 0.3s ease; }
+
+  /* Loading spinner */
+  .spinner {
+    display: none; width: 22px; height: 22px;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-top-color: var(--white); border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  .spinner.show { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Screen: Master Key ──────────────────────────────── */
+  #screen-key {
+    width: 100%; max-width: 440px;
+    margin: auto; padding: 44px 40px 40px;
+    animation: fadeUp 0.4s ease both;
+  }
+  .user-chip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 40px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    margin-bottom: 24px;
+  }
+  .user-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid rgba(204,0,0,0.4);
+    overflow: hidden; flex-shrink: 0;
+  }
+  .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .user-chip-name { font-size: 0.85rem; font-weight: 600; color: var(--grey-soft); flex: 1; }
+  .user-chip-badge {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.6rem;
+    padding: 2px 8px; border-radius: 4px;
+    background: rgba(204,0,0,0.2); border: 1px solid rgba(204,0,0,0.3);
+    color: var(--red-bright); letter-spacing: 0.08em;
+  }
+
+  /* ── DASHBOARD ───────────────────────────────────────── */
+  #screen-dashboard {
+    width: 100%; max-width: 1100px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  /* Stat cards row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .stat-card {
+    padding: 20px 22px;
+    display: flex; align-items: flex-start; gap: 14px;
+  }
+  .stat-icon-box {
+    width: 42px; height: 42px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(204,0,0,0.15); border: 1px solid rgba(204,0,0,0.3);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stat-info { flex: 1; }
+  .stat-value {
+    font-size: 1.8rem; font-weight: 700; line-height: 1;
+    color: var(--white); font-family: 'JetBrains Mono', monospace;
+  }
+  .stat-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em;
+    color: var(--grey-soft); margin-top: 4px; text-transform: uppercase; }
+
+  /* Main panel layout */
+  .panel-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+  }
+  @media(max-width:820px){ .panel-grid { grid-template-columns: 1fr; } }
+
+  .panel-section { padding: 28px; }
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; padding-bottom: 14px;
+    border-bottom: 1px solid rgba(204,0,0,0.18);
+  }
+  .section-title {
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.2em;
+    color: var(--red-bright); text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-count {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+    padding: 2px 10px; border-radius: 20px;
+    background: rgba(204,0,0,0.15); border: 1px solid rgba(204,0,0,0.28);
+    color: var(--red-bright);
+  }
+
+  /* Add Member Form */
+  .add-form .field-wrap { margin-bottom: 13px; }
+  .add-form .field-wrap input { font-size: 0.85rem; padding: 10px 40px 10px 12px; }
+  .add-form .field-wrap label { font-size: 0.65rem; margin-bottom: 5px; }
+  .btn-red-sm {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 11px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(180,0,0,0.9), rgba(110,0,0,0.8));
+    border: 1px solid rgba(204,0,0,0.5); cursor: pointer;
+    color: var(--white); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem; font-weight: 700; letter-spacing: 0.1em;
+    transition: all 0.2s; box-shadow: 0 3px 14px rgba(204,0,0,0.25);
+    margin-top: 4px;
+  }
+  .btn-red-sm:hover { box-shadow: 0 5px 22px rgba(204,0,0,0.45); transform: translateY(-1px); }
+
+  /* Member List */
+  #member-list { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; padding-right: 4px; }
+  #member-list::-webkit-scrollbar { width: 4px; }
+  #member-list::-webkit-scrollbar-track { background: transparent; }
+  #member-list::-webkit-scrollbar-thumb { background: rgba(204,0,0,0.4); border-radius: 4px; }
+
+  .member-card {
+    padding: 14px 16px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(204,0,0,0.15);
+    border-radius: 10px;
+    display: flex; align-items: center; gap: 13px;
+    transition: background 0.2s, border-color 0.2s;
+    animation: fadeUp 0.3s ease both;
+  }
+  .member-card:hover { background: rgba(204,0,0,0.07); border-color: rgba(204,0,0,0.35); }
+
+  .member-avatar {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(180,0,0,0.5), rgba(60,0,0,0.4));
+    border: 1px solid rgba(204,0,0,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.05rem; color: var(--white);
+    letter-spacing: 0.04em;
+  }
+  .member-info { flex: 1; min-width: 0; }
+  .member-name { font-size: 0.95rem; font-weight: 600; color: var(--white); truncate; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member-meta {
+    display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;
+  }
+  .member-link {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.62rem;
+    color: var(--red-bright); opacity: 0.75;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;
+    text-decoration: none;
+  }
+  .member-link:hover { opacity: 1; text-decoration: underline; }
+  .member-role {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.58rem; letter-spacing: 0.06em;
+    padding: 2px 7px; border-radius: 4px;
+    background: rgba(204,0,0,0.12); border: 1px solid rgba(204,0,0,0.22);
+    color: rgba(255,100,100,0.8); text-transform: uppercase; flex-shrink: 0;
+  }
+
+  .member-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .btn-icon {
+    width: 30px; height: 30px; border-radius: 7px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(204,0,0,0.22);
+    background: rgba(204,0,0,0.08);
+    transition: all 0.2s; color: rgba(255,80,80,0.7);
+  }
+  .btn-icon:hover { background: rgba(204,0,0,0.25); border-color: rgba(204,0,0,0.5); color: var(--red-bright); transform: scale(1.08); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 48px 20px;
+    color: var(--grey-soft);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+  }
+  .empty-state svg { opacity: 0.25; margin-bottom: 12px; }
+
+  /* Search bar */
+  .search-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 14px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(204,0,0,0.18);
+    border-radius: 8px; margin-bottom: 14px;
+  }
+  .search-bar input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--white); font-family: 'Rajdhani', sans-serif; font-size: 0.9rem;
+  }
+  .search-bar input::placeholder { color: rgba(255,255,255,0.25); }
+
+  /* Admin header bar */
+  .admin-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 28px; flex-wrap: wrap;
+  }
+  .admin-user-chip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 16px 8px 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(204,0,0,0.2); border-radius: 40px;
+  }
+  .admin-user-chip img {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid rgba(204,0,0,0.3);
+  }
+  .admin-user-chip span { font-size: 0.8rem; font-weight: 600; color: var(--grey-soft); }
+  .btn-sign-out {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    background: rgba(204,0,0,0.1); border: 1px solid rgba(204,0,0,0.3);
+    color: rgba(255,80,80,0.8); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.82rem; font-weight: 600; letter-spacing: 0.08em;
+    transition: all 0.2s;
+  }
+  .btn-sign-out:hover { background: rgba(204,0,0,0.22); color: var(--red-bright); }
+
+  /* Responsive tweaks */
+  @media(max-width:500px){
+    #screen-auth, #screen-key { padding: 32px 22px 30px; }
+    .topbar { margin-bottom: 24px; }
+    .panel-section { padding: 20px; }
+  }
+
+  /* Toast notification */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    padding: 11px 20px; border-radius: 10px;
+    background: rgba(20,20,20,0.92); backdrop-filter: blur(10px);
+    border: 1px solid rgba(204,0,0,0.35);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+    color: var(--white); z-index: 9999;
+    opacity: 0; transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 400px; padding: 32px 28px;
+    animation: fadeUp 0.3s ease;
+  }
+  .modal-title {
+    font-size: 1.1rem; font-weight: 700; letter-spacing: 0.12em;
+    color: var(--white); margin-bottom: 6px;
+  }
+  .modal-sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+    color: var(--grey-soft); margin-bottom: 22px;
+  }
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-ghost {
+    flex: 1; padding: 10px; border-radius: 8px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--grey-soft); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem; font-weight: 600; transition: all 0.2s;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); color: var(--white); }
+  .btn-danger {
+    flex: 1; padding: 10px; border-radius: 8px; cursor: pointer;
+    background: rgba(180,0,0,0.8); border: 1px solid rgba(204,0,0,0.5);
+    color: var(--white); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem; font-weight: 700; transition: all 0.2s;
+  }
+  .btn-danger:hover { background: rgba(204,0,0,1); box-shadow: 0 4px 18px rgba(204,0,0,0.4); }
+
+  /* Hide screens */
+  .screen { display: none; width: 100%; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<div id="app">
+  <!-- TOP BAR (always visible) -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <!-- Shield SVG Icon -->
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4" stroke="#ff4444" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>BANGLADESH CYBER TRIBE</h1>
+        <p>ADMIN SECURE COMMAND CENTER</p>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <div class="status-dot"></div>
+      <span id="status-label">AWAITING AUTH</span>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN: IDENTITY VERIFICATION ════════════════════ -->
+  <div class="screen active" id="screen-auth">
+    <div class="glass-card" id="screen-auth" style="width:100%;max-width:460px;padding:44px 40px 40px;animation:fadeUp 0.5s ease both">
+
+      <div class="auth-badge">
+        <!-- Shield icon -->
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="12" r="2.5" fill="rgba(255,255,255,0.6)" stroke="none"/>
+        </svg>
+      </div>
+
+      <div class="auth-title">IDENTITY VERIFICATION</div>
+      <div class="auth-sub">// SECURE ACCESS PORTAL — BCT ADMIN //</div>
+
+      <div class="divider"></div>
+
+      <p style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;color:rgba(255,255,255,0.35);text-align:center;letter-spacing:0.06em;margin-bottom:20px;">
+        AUTHENTICATE WITH YOUR GOOGLE ACCOUNT TO PROCEED
+      </p>
+
+      <button class="btn-google" id="btn-google-signin" onclick="startGoogleSignIn()">
+        <!-- Google G logo -->
+        <svg width="20" height="20" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+          <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+          <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
+          <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
+          <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C39.999,35.76,44,30.324,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
+        </svg>
+        SIGN IN WITH GOOGLE
+      </button>
+
+      <div id="auth-msg" class="msg error"></div>
+
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;" id="auth-loading" style="display:none!important">
+        <div class="spinner" id="auth-spinner"></div>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:rgba(255,255,255,0.4);letter-spacing:0.06em" id="auth-loading-text"></span>
+      </div>
+
+      <div class="divider"></div>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:rgba(255,255,255,0.18);text-align:center;letter-spacing:0.08em">
+        ENCRYPTED · ZERO LOG · TLS 1.3
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN: MASTER KEY ════════════════════════════════ -->
+  <div class="screen" id="screen-key-wrap">
+    <div class="glass-card" style="width:100%;max-width:440px;padding:44px 40px 40px;">
+
+      <div class="auth-badge">
+        <!-- Lock icon -->
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <circle cx="12" cy="16" r="1.5" fill="rgba(255,255,255,0.7)" stroke="none"/>
+        </svg>
+      </div>
+
+      <div class="auth-title">MASTER ADMIN KEY</div>
+      <div class="auth-sub" id="key-subtitle">// ENTER AUTHORIZATION KEY //</div>
+
+      <div id="key-user-chip" class="user-chip" style="display:none">
+        <div class="user-avatar" id="key-avatar-wrap">
+          <img id="key-avatar-img" src="" alt=""/>
+        </div>
+        <span class="user-chip-name" id="key-user-name">—</span>
+        <span class="user-chip-badge">GOOGLE AUTH ✓</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field-wrap">
+        <label>Master Key</label>
+        <input type="password" id="key-input" placeholder="Enter secure key…" onkeydown="if(event.key==='Enter')verifyKey()"/>
+        <span class="field-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="15" r="4"/><line x1="11.31" y1="11.31" x2="20" y2="3"/><line x1="18" y1="6" x2="20" y2="4"/>
+          </svg>
+        </span>
+      </div>
+
+      <button class="btn-red" id="btn-verify-key" onclick="verifyKey()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        VERIFY &amp; ACCESS
+      </button>
+
+      <div id="key-msg" class="msg error"></div>
+
+      <div style="text-align:center;margin-top:18px;">
+        <button onclick="signOut()" style="background:none;border:none;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:rgba(255,100,100,0.5);letter-spacing:0.08em;transition:color 0.2s" onmouseover="this.style.color='rgba(255,80,80,0.9)'" onmouseout="this.style.color='rgba(255,100,100,0.5)'">
+          ← SIGN OUT &amp; CANCEL
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN: DASHBOARD ════════════════════════════════ -->
+  <div class="screen" id="screen-dashboard-wrap">
+
+    <!-- Admin bar -->
+    <div class="admin-bar" style="width:100%;max-width:1100px;">
+      <div>
+        <div style="font-size:1.25rem;font-weight:700;letter-spacing:0.1em;color:var(--white)">MEMBER CONTROL PANEL</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--grey-soft);letter-spacing:0.08em;margin-top:3px" id="dash-timestamp"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div class="admin-user-chip">
+          <img id="dash-avatar" src="" alt=""/>
+          <span id="dash-username">Admin</span>
+        </div>
+        <button class="btn-sign-out" onclick="signOut()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          SIGN OUT
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-row" style="width:100%;max-width:1100px;">
+      <div class="glass-card stat-card">
+        <div class="stat-icon-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red-bright)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Total Members</div>
+        </div>
+      </div>
+      <div class="glass-card stat-card">
+        <div class="stat-icon-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red-bright)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="stat-active">0</div>
+          <div class="stat-label">Active Ops</div>
+        </div>
+      </div>
+      <div class="glass-card stat-card">
+        <div class="stat-icon-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--red-bright)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="stat-date">—</div>
+          <div class="stat-label">Last Updated</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Panel Grid -->
+    <div class="panel-grid" style="width:100%;max-width:1100px;">
+
+      <!-- ADD MEMBER -->
+      <div class="glass-card panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
+            </svg>
+            ADD MEMBER
+          </div>
+        </div>
+        <div class="add-form">
+          <div class="field-wrap">
+            <label>Display Name</label>
+            <input type="text" id="add-name" placeholder="e.g. Cyber_Phantom"/>
+            <span class="field-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+            </span>
+          </div>
+          <div class="field-wrap">
+            <label>Role / Rank</label>
+            <input type="text" id="add-role" placeholder="e.g. Elite Hacker"/>
+            <span class="field-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </span>
+          </div>
+          <div class="field-wrap">
+            <label>Profile Link</label>
+            <input type="url" id="add-link" placeholder="https://..."/>
+            <span class="field-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+            </span>
+          </div>
+          <button class="btn-red-sm" onclick="addMember()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            ADD MEMBER
+          </button>
+          <div id="add-msg" class="msg" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- MEMBER LIST -->
+      <div class="glass-card panel-section">
+        <div class="section-header">
+          <div class="section-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            MEMBER REGISTRY
+          </div>
+          <span class="section-count" id="member-count-badge">0</span>
+        </div>
+        <div class="search-bar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="search-input" placeholder="Search members…" oninput="filterMembers()"/>
+        </div>
+        <div id="member-list">
+          <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+            </svg>
+            <div>NO MEMBERS YET</div>
+            <div style="margin-top:6px;opacity:0.5">Add your first member using the form.</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /panel-grid -->
+  </div><!-- /screen-dashboard -->
+
+</div><!-- /app -->
+
+<!-- Delete confirmation modal -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="glass-card modal-box">
+    <div class="modal-title">CONFIRM REMOVAL</div>
+    <div class="modal-sub">// THIS ACTION IS IRREVERSIBLE //</div>
+    <p style="font-size:0.85rem;color:var(--grey-soft);line-height:1.6">
+      Remove <strong id="delete-member-name" style="color:var(--white)">this member</strong> from the registry?
+    </p>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeDeleteModal()">CANCEL</button>
+      <button class="btn-danger" id="btn-confirm-delete" onclick="confirmDelete()">REMOVE</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════
+     FIREBASE + APP LOGIC
+════════════════════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp }                            from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider,
+         signInWithRedirect, getRedirectResult,
+         onAuthStateChanged, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, addDoc,
+         getDocs, deleteDoc, doc, query,
+         orderBy, serverTimestamp }                 from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+/* ── Firebase Init ──────────────────────────────────── */
+const firebaseConfig = {
+  apiKey:            "AIzaSyCEGgIZA6T3sJsiv4_nXYUhkCHaQtjOpOY",
+  authDomain:        "bangladesh-cyber-tribe-members.firebaseapp.com",
+  projectId:         "bangladesh-cyber-tribe-members",
+  storageBucket:     "bangladesh-cyber-tribe-members.firebasestorage.app",
+  messagingSenderId: "847971936718",
+  appId:             "1:847971936718:web:176626c025fb637ef9639f"
+};
+const app      = initializeApp(firebaseConfig);
+const auth     = getAuth(app);
+const db       = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+/* ── SHA-256 Master Key Hash ────────────────────────── */
+const MASTER_HASH = 'e3cbf66df0808affb84bfee40314770f346f944b9727437c043ca148076c8312';
+
+async function sha256(str) {
+  const buf  = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* ── State ──────────────────────────────────────────── */
+let currentUser = null;
+let allMembers  = [];
+let pendingDeleteId = null;
+
+/* ── DOM Helpers ────────────────────────────────────── */
+const screens = {
+  auth:      document.getElementById('screen-auth'),
+  key:       document.getElementById('screen-key-wrap'),
+  dashboard: document.getElementById('screen-dashboard-wrap'),
+};
+
+function showScreen(name) {
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[name].classList.add('active');
+}
+
+function setStatus(text) {
+  document.getElementById('status-label').textContent = text;
+}
+
+function showMsg(id, text, type = 'error') {
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = `msg ${type} show`;
+}
+function hideMsg(id) {
+  const el = document.getElementById(id); el.className = 'msg';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ── Particles ──────────────────────────────────────── */
+(function initParticles() {
+  const canvas = document.getElementById('particles');
+  const ctx    = canvas.getContext('2d');
+  let pts = [];
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  for (let i = 0; i < 55; i++) pts.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    r: Math.random() * 1.4 + 0.3,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: (Math.random() - 0.5) * 0.35,
+    a: Math.random() * 0.5 + 0.1,
+  });
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pts.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(204,0,0,${p.a})`;
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width)  p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ── Timestamp ──────────────────────────────────────── */
+function setTimestamp() {
+  const el = document.getElementById('dash-timestamp');
+  if (el) el.textContent = '// CONNECTED — ' + new Date().toUTCString().toUpperCase();
+}
+
+/* ── Auth Flow ──────────────────────────────────────── */
+
+// Expose globally for inline onclick handlers
+window.startGoogleSignIn = function() {
+  const btn = document.getElementById('btn-google-signin');
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner show"></div><span style="font-family:'JetBrains Mono',monospace;font-size:0.78rem;letter-spacing:0.06em">REDIRECTING…</span>`;
+  hideMsg('auth-msg');
+  signInWithRedirect(auth, provider).catch(err => {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C39.999,35.76,44,30.324,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg> SIGN IN WITH GOOGLE`;
+    showMsg('auth-msg', '⚠ Redirect failed: ' + (err.message || err.code));
+  });
+};
+
+window.verifyKey = async function() {
+  const raw = document.getElementById('key-input').value;
+  if (!raw) { showMsg('key-msg', '⚠ Enter the master key.'); return; }
+  const btn = document.getElementById('btn-verify-key');
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner show"></div><span style="font-family:'JetBrains Mono',monospace;font-size:0.78rem">VERIFYING…</span>`;
+  hideMsg('key-msg');
+  try {
+    const hash = await sha256(raw);
+    if (hash === MASTER_HASH) {
+      showDashboard();
+    } else {
+      showMsg('key-msg', '✗ INVALID KEY — ACCESS DENIED');
+      btn.disabled = false;
+      btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> VERIFY &amp; ACCESS`;
+    }
+  } catch(e) {
+    showMsg('key-msg', '✗ Verification error.');
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> VERIFY &amp; ACCESS`;
+  }
+};
+
+window.signOut = function() {
+  fbSignOut(auth).then(() => {
+    currentUser = null;
+    allMembers = [];
+    setStatus('AWAITING AUTH');
+    showScreen('auth');
+  });
+};
+
+/* ── Show Key Screen ────────────────────────────────── */
+function showKeyScreen(user) {
+  currentUser = user;
+  setStatus('GOOGLE AUTH ✓ — KEY REQUIRED');
+
+  const chip = document.getElementById('key-user-chip');
+  chip.style.display = 'flex';
+  document.getElementById('key-user-name').textContent = user.displayName || user.email;
+  const img = document.getElementById('key-avatar-img');
+  if (user.photoURL) { img.src = user.photoURL; img.parentElement.style.display = 'block'; }
+  else { img.parentElement.style.display = 'none'; }
+
+  showScreen('key');
+}
+
+/* ── Show Dashboard ─────────────────────────────────── */
+function showDashboard() {
+  setStatus('ADMIN AUTHENTICATED');
+  const u = currentUser;
+  if (u) {
+    document.getElementById('dash-username').textContent = u.displayName || u.email;
+    const dImg = document.getElementById('dash-avatar');
+    dImg.src = u.photoURL || '';
+    dImg.style.display = u.photoURL ? 'block' : 'none';
+  }
+  setTimestamp();
+  showScreen('dashboard');
+  loadMembers();
+}
+
+/* ── Auth State & Redirect Handler ─────────────────── */
+async function init() {
+  // Show auth screen immediately while checking redirect
+  showScreen('auth');
+  setStatus('AWAITING AUTH');
+
+  // Handle redirect result first
+  try {
+    const result = await getRedirectResult(auth);
+    if (result && result.user) {
+      showKeyScreen(result.user);
+      return;
+    }
+  } catch (err) {
+    showMsg('auth-msg', '⚠ Auth error: ' + (err.message || err.code));
+  }
+
+  // Then check existing auth state
+  onAuthStateChanged(auth, user => {
+    if (user && !currentUser) {
+      showKeyScreen(user);
+    } else if (!user) {
+      showScreen('auth');
+      setStatus('AWAITING AUTH');
+    }
+  });
+}
+
+init();
+
+/* ── Firestore: Load Members ────────────────────────── */
+async function loadMembers() {
+  try {
+    const q = query(collection(db, 'members'), orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    allMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderMembers(allMembers);
+    updateStats();
+  } catch(e) {
+    showToast('⚠ Load error: ' + e.message);
+  }
+}
+
+/* ── Firestore: Add Member ──────────────────────────── */
+window.addMember = async function() {
+  const name = document.getElementById('add-name').value.trim();
+  const role = document.getElementById('add-role').value.trim();
+  const link = document.getElementById('add-link').value.trim();
+
+  if (!name) { showMsg('add-msg', '⚠ Name is required.', 'error'); return; }
+  hideMsg('add-msg');
+
+  try {
+    const docRef = await addDoc(collection(db, 'members'), {
+      name, role: role || 'Member', link: link || '',
+      createdAt: serverTimestamp()
+    });
+    allMembers.unshift({ id: docRef.id, name, role: role || 'Member', link: link || '' });
+    document.getElementById('add-name').value = '';
+    document.getElementById('add-role').value = '';
+    document.getElementById('add-link').value = '';
+    renderMembers(filterSearch());
+    updateStats();
+    showToast('✓ ' + name + ' added to registry');
+    showMsg('add-msg', '✓ Member added successfully.', 'info');
+    setTimeout(() => hideMsg('add-msg'), 2500);
+  } catch(e) {
+    showMsg('add-msg', '✗ Error: ' + e.message, 'error');
+  }
+};
+
+/* ── Render Members ─────────────────────────────────── */
+function renderMembers(list) {
+  const container = document.getElementById('member-list');
+  document.getElementById('member-count-badge').textContent = list.length;
+  document.getElementById('stat-total').textContent = allMembers.length;
+
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+      </svg>
+      <div>NO MEMBERS FOUND</div>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = list.map((m, i) => `
+    <div class="member-card" style="animation-delay:${i*40}ms">
+      <div class="member-avatar">${m.name.slice(0,2).toUpperCase()}</div>
+      <div class="member-info">
+        <div class="member-name">${escHtml(m.name)}</div>
+        <div class="member-meta">
+          <span class="member-role">${escHtml(m.role)}</span>
+          ${m.link ? `<a href="${escHtml(m.link)}" class="member-link" target="_blank" rel="noopener">${escHtml(m.link)}</a>` : ''}
+        </div>
+      </div>
+      <div class="member-actions">
+        ${m.link ? `
+        <button class="btn-icon" title="Open Profile" onclick="window.open('${escHtml(m.link)}','_blank')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        </button>` : ''}
+        <button class="btn-icon" title="Remove Member" onclick="openDeleteModal('${m.id}','${escHtml(m.name).replace(/'/g,"\\'")}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── Filter / Search ────────────────────────────────── */
+function filterSearch() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  return q ? allMembers.filter(m => m.name.toLowerCase().includes(q) || (m.role||'').toLowerCase().includes(q)) : [...allMembers];
+}
+window.filterMembers = function() { renderMembers(filterSearch()); };
+
+/* ── Stats ──────────────────────────────────────────── */
+function updateStats() {
+  document.getElementById('stat-total').textContent  = allMembers.length;
+  document.getElementById('stat-active').textContent = allMembers.length;
+  document.getElementById('stat-date').textContent   = new Date().toLocaleDateString('en-GB', {day:'2-digit',month:'short'});
+}
+
+/* ── Delete Modal ────────────────────────────────────── */
+window.openDeleteModal = function(id, name) {
+  pendingDeleteId = id;
+  document.getElementById('delete-member-name').textContent = name;
+  document.getElementById('delete-modal').classList.add('show');
+};
+window.closeDeleteModal = function() {
+  document.getElementById('delete-modal').classList.remove('show');
+  pendingDeleteId = null;
+};
+window.confirmDelete = async function() {
+  if (!pendingDeleteId) return;
+  try {
+    await deleteDoc(doc(db, 'members', pendingDeleteId));
+    allMembers = allMembers.filter(m => m.id !== pendingDeleteId);
+    renderMembers(filterSearch());
+    updateStats();
+    showToast('✓ Member removed from registry');
+  } catch(e) { showToast('✗ Delete failed: ' + e.message); }
+  closeDeleteModal();
+};
+</script>
+</body>
+</html>
